@@ -720,7 +720,7 @@ export default function AdminPage() {
                         )
                       )}
 
-                      <tr className="bg-[#121a45] text-white">
+                      <tr className="xama-total-agencia bg-[#121a45] text-white">
                         <td className="px-3 py-4 text-center text-[12px] font-extrabold uppercase leading-4">
                           TOTAL DA<br />AGÊNCIA
                         </td>

@@ -674,6 +674,12 @@ html:not(.dark)[data-visual-style="liquid-glass"] tbody tr:hover {
   background-color: rgba(255, 255, 255, .52);
 }
 
+/* Preserva o contraste da linha de total da agência no tema claro. */
+html:not(.dark)[data-visual-style="liquid-glass"] tbody tr.xama-total-agencia,
+html:not(.dark)[data-visual-style="liquid-glass"] tbody tr.xama-total-agencia:hover {
+  background-color: #121a45 !important;
+}
+
 html.dark[data-visual-style="liquid-glass"] tbody tr {
   background-color: rgba(12, 28, 49, .46);
   border-bottom-color: rgba(148, 190, 230, .20) !important;
