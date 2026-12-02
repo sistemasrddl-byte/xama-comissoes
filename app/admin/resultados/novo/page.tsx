@@ -14,6 +14,8 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { obterCompetenciaAtual } from "@/lib/competencia";
+
 import {
   criarResultado,
   SituacaoResultado,
@@ -66,7 +68,7 @@ export default function NovoResultadoPage() {
     useState("");
 
   const [competencia, setCompetencia] =
-    useState("2026-08");
+    useState(obterCompetenciaAtual());
 
   const [situacao, setSituacao] =
     useState<SituacaoResultado>(

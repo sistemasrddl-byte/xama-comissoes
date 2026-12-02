@@ -18,6 +18,8 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { obterCompetenciaAtual } from "@/lib/competencia";
+
 import {
   Colaborador,
   observarColaboradores,
@@ -251,7 +253,7 @@ export default function RelatoriosPage() {
     );
 
   const [competencia, setCompetencia] =
-    useState("2026-08");
+    useState(obterCompetenciaAtual());
 
   const [colaboradorFiltro, setColaboradorFiltro] =
     useState("todos");

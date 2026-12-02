@@ -54,3 +54,28 @@ export async function salvarRegrasComissao(
     atualizadoEm: Timestamp.now(),
   });
 }
+
+/** Histórico imutável de regras personalizadas por competência. */
+export interface RegraComissaoVigencia {
+  competenciaInicio: string;
+  regras: RegrasComissao | null;
+  criadoEm?: Timestamp;
+  revisoes?: {
+    regrasAnteriores: RegrasComissao | null;
+    alteradoEm: Timestamp;
+  }[];
+}
+
+export function obterRegrasComissaoVigentes(
+  regrasGerais: RegrasComissao,
+  historico: RegraComissaoVigencia[] | undefined,
+  competencia: string
+): RegrasComissao {
+  const vigentes = (historico ?? [])
+    .filter((item) => item.competenciaInicio <= competencia)
+    .sort((a, b) => b.competenciaInicio.localeCompare(a.competenciaInicio));
+
+  return vigentes[0]?.regras
+    ? { ...regrasGerais, ...vigentes[0].regras }
+    : regrasGerais;
+}

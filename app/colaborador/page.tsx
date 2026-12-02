@@ -17,6 +17,7 @@ import {
 
 
 import { onAuthStateChanged, signOut } from "firebase/auth";
+import { cancelarTodosListenersFirestore } from "@/lib/firestore-listeners";
 import { useRouter } from "next/navigation";
 
 import { auth } from "@/lib/firebase";
@@ -37,6 +38,7 @@ import {
   buscarRegrasComissao,
   regrasComissaoPadrao,
   RegrasComissao,
+  obterRegrasComissaoVigentes,
 } from "@/lib/configuracoes-comissoes";
 
 function obterCompetenciaAtual() {
@@ -441,7 +443,11 @@ cancelarFechamentosRef.current =
           const calculo =
             calcularComissao(
               resultado,
-              regras
+              obterRegrasComissaoVigentes(
+                regras,
+                colaborador?.historicoRegrasComissao,
+                resultado.competencia
+              )
             );
 
           const fechamento =
@@ -501,6 +507,7 @@ cancelarFechamentosRef.current =
       resultadosDaCompetencia,
       fechamentoPorResultadoId,
       regras,
+      colaborador,
     ]);
 
 
@@ -660,7 +667,8 @@ cancelarFechamentosRef.current =
 
   async function sairDoSistema() {
   try {
-    // Cancela os listeners do Firestore antes de remover a autenticação.
+    // Cancela globalmente todos os listeners antes de remover a autenticação.
+    cancelarTodosListenersFirestore();
     cancelarResultadosRef.current?.();
     cancelarFechamentosRef.current?.();
     cancelarColaboradorRef.current?.();
@@ -1182,7 +1190,11 @@ cancelarFechamentosRef.current =
                     const calculo =
                       calcularComissao(
                         resultado,
-                        regras
+                        obterRegrasComissaoVigentes(
+                          regras,
+                          colaborador?.historicoRegrasComissao,
+                          resultado.competencia
+                        )
                       );
 
                     const situacao =

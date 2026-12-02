@@ -1,5 +1,6 @@
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "./firebase";
+import { registrarListenerFirestore } from "./firestore-listeners";
 
 export type UserRole = "admin" | "colaborador";
 
@@ -33,12 +34,12 @@ export function observarUserProfile(
 ) {
   const userRef = doc(db, "users", uid);
 
-  return onSnapshot(userRef, (snapshot) => {
+  return registrarListenerFirestore(onSnapshot(userRef, (snapshot) => {
     if (!snapshot.exists()) {
       callback(null);
       return;
     }
 
     callback(snapshot.data() as UserProfile);
-  });
+  }));
 }

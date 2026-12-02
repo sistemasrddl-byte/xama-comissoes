@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 
 import { db } from "./firebase";
+import { registrarListenerFirestore } from "./firestore-listeners";
 
 export type SituacaoResultado =
   | "Grupo Desembolsado"
@@ -92,7 +93,7 @@ export function observarResultados(
     orderBy("criadoEm", "desc")
   );
 
-  return onSnapshot(q, (snapshot) => {
+  return registrarListenerFirestore(onSnapshot(q, (snapshot) => {
     const resultados: Resultado[] =
       snapshot.docs.map((documento) => ({
         id: documento.id,
@@ -103,7 +104,7 @@ export function observarResultados(
       }));
 
     callback(resultados);
-  });
+  }));
 }
 
 /**
@@ -123,7 +124,7 @@ export function observarResultadosDoColaborador(
     orderBy("criadoEm", "desc")
   );
 
-  return onSnapshot(q, (snapshot) => {
+  return registrarListenerFirestore(onSnapshot(q, (snapshot) => {
     const resultados: Resultado[] =
       snapshot.docs.map((documento) => ({
         id: documento.id,
@@ -134,7 +135,7 @@ export function observarResultadosDoColaborador(
       }));
 
     callback(resultados);
-  });
+  }));
 }
 
 /**

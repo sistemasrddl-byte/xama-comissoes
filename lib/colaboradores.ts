@@ -7,10 +7,13 @@ import {
   query,
   Timestamp,
   updateDoc,
+  runTransaction,
   
 } from "firebase/firestore";
 
 import { db } from "./firebase";
+import { registrarListenerFirestore } from "./firestore-listeners";
+import { RegraComissaoVigencia, RegrasComissao } from "./configuracoes-comissoes";
 
 export interface Colaborador {
   id: string;
@@ -25,6 +28,7 @@ export interface Colaborador {
   metaMensal: number;
   ativo: boolean;
   criadoEm?: Timestamp;
+  historicoRegrasComissao?: RegraComissaoVigencia[];
 }
 
 export interface NovoColaborador {
@@ -88,7 +92,7 @@ export function observarColaboradores(
     orderBy("criadoEm", "desc")
   );
 
-  return onSnapshot(q, (snapshot) => {
+  return registrarListenerFirestore(onSnapshot(q, (snapshot) => {
     const colaboradores: Colaborador[] =
       snapshot.docs.map((documento) => ({
         id: documento.id,
@@ -99,7 +103,7 @@ export function observarColaboradores(
       }));
 
     callback(colaboradores);
-  });
+  }));
 }
 
 export function observarColaborador(
@@ -112,7 +116,7 @@ export function observarColaborador(
     id
   );
 
-  return onSnapshot(colaboradorRef, (snapshot) => {
+  return registrarListenerFirestore(onSnapshot(colaboradorRef, (snapshot) => {
     if (!snapshot.exists()) {
       callback(null);
       return;
@@ -125,7 +129,7 @@ export function observarColaborador(
         "id"
       >),
     });
-  });
+  }));
 }
 
 export async function atualizarColaborador(
@@ -157,5 +161,61 @@ export async function alterarStatusColaborador(
   return updateDoc(colaboradorRef, {
     ativo,
     atualizadoEm: Timestamp.now(),
+  });
+}
+
+/**
+ * Registra uma regra por competência.
+ * Se a competência já existir, atualiza aquela versão e guarda os valores
+ * anteriores em revisoes para auditoria, sem criar duas entradas concorrentes.
+ */
+export async function adicionarRegraComissaoColaborador(
+  colaboradorId: string,
+  competenciaInicio: string,
+  regras: RegrasComissao | null
+) {
+  const colaboradorRef = doc(db, "colaboradores", colaboradorId);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(colaboradorRef);
+    if (!snapshot.exists()) throw new Error("Colaborador não encontrado.");
+
+    const dados = snapshot.data();
+    const historico = Array.isArray(dados.historicoRegrasComissao)
+      ? dados.historicoRegrasComissao as RegraComissaoVigencia[]
+      : [];
+
+    const indiceExistente = historico.findIndex(
+      (item) => item.competenciaInicio === competenciaInicio
+    );
+    const agora = Timestamp.now();
+    let novoHistorico: RegraComissaoVigencia[];
+
+    if (indiceExistente >= 0) {
+      const existente = historico[indiceExistente];
+      const revisoes = [
+        ...(existente.revisoes ?? []),
+        { regrasAnteriores: existente.regras, alteradoEm: agora },
+      ];
+
+      novoHistorico = historico.map((item, indice) =>
+        indice === indiceExistente
+          ? { ...item, regras, revisoes }
+          : item
+      );
+    } else {
+      novoHistorico = [
+        ...historico,
+        { competenciaInicio, regras, criadoEm: agora },
+      ];
+    }
+
+    novoHistorico.sort((a, b) =>
+      a.competenciaInicio.localeCompare(b.competenciaInicio)
+    );
+
+    transaction.update(colaboradorRef, {
+      historicoRegrasComissao: novoHistorico,
+      atualizadoEm: agora,
+    });
   });
 }

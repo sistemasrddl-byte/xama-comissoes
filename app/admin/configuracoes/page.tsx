@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import {
   Calculator,
   CheckCircle2,
+  ClipboardList,
   Edit3,
   Eye,
   EyeOff,
@@ -14,6 +15,7 @@ import {
   Save,
   ShieldCheck,
   Sun,
+  Sparkles,
   UserPlus,
   Users,
   Wallet,
@@ -24,7 +26,11 @@ import {
   RegrasComissao,
   regrasComissaoPadrao,
   salvarRegrasComissao,
+  RegraComissaoVigencia,
+  obterRegrasComissaoVigentes,
 } from "@/lib/configuracoes-comissoes";
+import { adicionarRegraComissaoColaborador } from "@/lib/colaboradores";
+import { EstiloVisual, buscarEstiloVisual, salvarEstiloVisual } from "@/lib/aparencia";
 
 import {
   collection,
@@ -65,6 +71,7 @@ type UsuarioSistema = {
 type ColaboradorOpcao = {
   id: string;
   nome: string;
+  historicoRegrasComissao?: RegraComissaoVigencia[];
 };
 
 
@@ -86,7 +93,7 @@ export default function ConfiguracoesPage() {
   const [erro, setErro] = useState("");
 
   const [aba, setAba] = useState<
-    "perfil" | "usuarios" | "aparencia" | "comissoes"
+    "perfil" | "usuarios" | "aparencia" | "comissoes" | "atualizacoes"
   >("perfil");
 
   const [perfilAtual, setPerfilAtual] =
@@ -126,6 +133,15 @@ export default function ConfiguracoesPage() {
     useState<"claro" | "escuro">("claro");
   const [salvandoUsuario, setSalvandoUsuario] =
     useState(false);
+  const [estiloVisual, setEstiloVisual] = useState<EstiloVisual>("atual");
+  const [salvandoEstilo, setSalvandoEstilo] = useState(false);
+  const [colaboradorRegraId, setColaboradorRegraId] = useState("");
+  const [competenciaInicio, setCompetenciaInicio] = useState(() => {
+    const hoje = new Date();
+    return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [regrasPersonalizadas, setRegrasPersonalizadas] = useState<RegrasComissao>(regrasComissaoPadrao);
+  const [salvandoRegraIndividual, setSalvandoRegraIndividual] = useState(false);
   useEffect(() => {
     let cancelado = false;
 
@@ -175,6 +191,10 @@ export default function ConfiguracoesPage() {
           setPerfilAtual(null);
           return;
         }
+
+        buscarEstiloVisual().then(setEstiloVisual).catch((error) => {
+          console.error("Erro ao carregar estilo visual:", error);
+        });
 
         let perfil =
           await getUserProfile(usuarioAtual.uid);
@@ -265,9 +285,10 @@ export default function ConfiguracoesPage() {
         setColaboradores(
           colaboradoresSnap.docs.map((item) => ({
             id: item.id,
-            nome: String(
-              item.data().nome ?? ""
-            ),
+            nome: String(item.data().nome ?? ""),
+            historicoRegrasComissao: Array.isArray(item.data().historicoRegrasComissao)
+              ? item.data().historicoRegrasComissao as RegraComissaoVigencia[]
+              : [],
           }))
         );
       } catch (error) {
@@ -361,6 +382,91 @@ export default function ConfiguracoesPage() {
 
     setMensagem("");
     setErro("");
+  }
+
+  async function alterarEstiloVisual(novoEstilo: EstiloVisual) {
+    try {
+      setSalvandoEstilo(true);
+      setErro("");
+      setMensagem("");
+      await salvarEstiloVisual(novoEstilo);
+      setEstiloVisual(novoEstilo);
+      document.documentElement.dataset.visualStyle = novoEstilo;
+      setMensagem(novoEstilo === "liquid-glass"
+        ? "Liquid Glass ativado para todo o sistema."
+        : "Design atual restaurado para todo o sistema.");
+    } catch (error) {
+      console.error("Erro ao salvar aparência:", error);
+      setErro("Não foi possível atualizar o estilo visual global.");
+    } finally {
+      setSalvandoEstilo(false);
+    }
+  }
+
+  function atualizarRegraPersonalizada(campo: keyof RegrasComissao, valor: string) {
+    const numero = Number(valor.replace(",", "."));
+    setRegrasPersonalizadas((anterior) => ({
+      ...anterior,
+      [campo]: Number.isNaN(numero) ? 0 : numero,
+    }));
+  }
+
+  async function salvarRegraIndividual() {
+    if (!colaboradorRegraId) {
+      setErro("Selecione um colaborador para cadastrar a regra.");
+      return;
+    }
+    try {
+      setSalvandoRegraIndividual(true);
+      setErro("");
+      setMensagem("");
+      await adicionarRegraComissaoColaborador(
+        colaboradorRegraId,
+        competenciaInicio,
+        regrasPersonalizadas
+      );
+      setMensagem("Regra personalizada cadastrada. Ela será aplicada a partir da competência escolhida.");
+      setColaboradorRegraId("");
+      setRegrasPersonalizadas(regrasComissaoPadrao);
+      const colaboradoresAtualizados = await getDocs(query(collection(db, "colaboradores"), orderBy("nome")));
+      setColaboradores(colaboradoresAtualizados.docs.map((item) => ({
+        id: item.id,
+        nome: String(item.data().nome ?? ""),
+        historicoRegrasComissao: Array.isArray(item.data().historicoRegrasComissao)
+          ? item.data().historicoRegrasComissao as RegraComissaoVigencia[] : [],
+      })));
+    } catch (error) {
+      console.error("Erro ao salvar regra individual:", error);
+      setErro(error instanceof Error ? error.message : "Não foi possível salvar a regra personalizada.");
+    } finally {
+      setSalvandoRegraIndividual(false);
+    }
+  }
+
+  async function voltarParaRegraGeral() {
+    if (!colaboradorRegraId) {
+      setErro("Selecione um colaborador.");
+      return;
+    }
+    try {
+      setSalvandoRegraIndividual(true);
+      setErro("");
+      setMensagem("");
+      await adicionarRegraComissaoColaborador(colaboradorRegraId, competenciaInicio, null);
+      setMensagem("O colaborador voltará a utilizar a regra geral a partir da competência escolhida.");
+      setColaboradorRegraId("");
+      const atualizados = await getDocs(query(collection(db, "colaboradores"), orderBy("nome")));
+      setColaboradores(atualizados.docs.map((item) => ({
+        id: item.id,
+        nome: String(item.data().nome ?? ""),
+        historicoRegrasComissao: Array.isArray(item.data().historicoRegrasComissao)
+          ? item.data().historicoRegrasComissao as RegraComissaoVigencia[] : [],
+      })));
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível atualizar a vigência da regra.");
+    } finally {
+      setSalvandoRegraIndividual(false);
+    }
   }
 
   function abrirNovoUsuario() {
@@ -677,6 +783,7 @@ export default function ConfiguracoesPage() {
             ["usuarios", "Usuários", UserPlus],
             ["aparencia", "Aparência", Moon],
             ["comissoes", "Regras de comissão", Calculator],
+            ["atualizacoes", "Atualizações", ClipboardList],
           ].map(([id, label, Icon]) => (
             <button
               key={id as string}
@@ -892,6 +999,30 @@ export default function ConfiguracoesPage() {
                   }
                 />
               </div>
+              <div className="border-t border-slate-100 p-5 sm:p-6">
+                <div className="mb-4 flex items-start gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Sparkles size={20} /></div>
+                  <div>
+                    <h3 className="font-semibold text-slate-900">Estilo visual global</h3>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">O administrador escolhe o estilo que será aplicado a todos os usuários e dispositivos.</p>
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button type="button" disabled={salvandoEstilo} onClick={() => alterarEstiloVisual("atual")}
+                    className={`rounded-2xl border p-4 text-left transition ${estiloVisual === "atual" ? "border-orange-400 bg-orange-50/60 ring-2 ring-orange-100" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+                    <span className="block text-sm font-bold text-slate-800">Design atual</span>
+                    <span className="mt-1 block text-xs text-slate-500">Interface tradicional do XAMA, sem transparências.</span>
+                    <span className="mt-3 inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600">{estiloVisual === "atual" ? "Ativo globalmente" : "Ativar design atual"}</span>
+                  </button>
+                  <button type="button" disabled={salvandoEstilo} onClick={() => alterarEstiloVisual("liquid-glass")}
+                    className={`rounded-2xl border p-4 text-left transition ${estiloVisual === "liquid-glass" ? "border-blue-400 bg-blue-50/70 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+                    <span className="block text-sm font-bold text-slate-800">Liquid Glass</span>
+                    <span className="mt-1 block text-xs text-slate-500">Camadas translúcidas, desfoque, brilho e profundidade.</span>
+                    <span className="mt-3 inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600">{estiloVisual === "liquid-glass" ? "Ativo globalmente" : "Ativar Liquid Glass"}</span>
+                  </button>
+                </div>
+                {salvandoEstilo && <p className="mt-3 text-xs text-slate-500">Atualizando aparência para todos os usuários...</p>}
+              </div>
             </section>
           )}
 
@@ -1017,6 +1148,63 @@ export default function ConfiguracoesPage() {
                 </div>
               </section>
 
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div className="mb-5 flex items-start gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Users size={20} /></div>
+                  <div>
+                    <h2 className="font-semibold text-slate-900">Regras personalizadas por colaborador</h2>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">Cadastre uma regra individual com competência inicial. As competências anteriores e os fechamentos já realizados não serão recalculados.</p>
+                  </div>
+                </div>
+                <div className="space-y-4" onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-600">Colaborador</label>
+                      <select required value={colaboradorRegraId} onChange={(event) => {
+                        const id = event.target.value;
+                        setColaboradorRegraId(id);
+                        const selecionado = colaboradores.find((item) => item.id === id);
+                        setRegrasPersonalizadas(obterRegrasComissaoVigentes(regras, selecionado?.historicoRegrasComissao, competenciaInicio));
+                      }} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#f97316]">
+                        <option value="">Selecione um colaborador</option>
+                        {colaboradores.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-600">Competência inicial</label>
+                      <input required type="month" min={new Date().toISOString().slice(0, 7)} value={competenciaInicio} onChange={(event) => setCompetenciaInicio(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#f97316]" />
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <RegraCard icon={<Wallet size={19} />} titulo="Comissão por liberação" descricao="Percentual sobre a produção Finsol." unidade="%" valor={regrasPersonalizadas.liberacaoPercentual} onChange={(v) => atualizarRegraPersonalizada("liberacaoPercentual", v)} />
+                    <RegraCard icon={<Percent size={19} />} titulo="Bonificação sobre liberação" descricao="Percentual sobre a comissão de liberação." unidade="%" valor={regrasPersonalizadas.bonificacaoLiberacaoPercentual} onChange={(v) => atualizarRegraPersonalizada("bonificacaoLiberacaoPercentual", v)} />
+                    <RegraCard icon={<Wallet size={19} />} titulo="Comissão por reembolso" descricao="Percentual sobre a previsão de reembolso." unidade="%" valor={regrasPersonalizadas.reembolsoPercentual} onChange={(v) => atualizarRegraPersonalizada("reembolsoPercentual", v)} />
+                    <RegraCard icon={<Percent size={19} />} titulo="Comissão por seguros" descricao="Percentual sobre os seguros." unidade="%" valor={regrasPersonalizadas.seguroPercentual} onChange={(v) => atualizarRegraPersonalizada("seguroPercentual", v)} />
+                    <RegraCard icon={<Users size={19} />} titulo="Comissão por assistência" descricao="Valor por assistência realizada." unidade="R$" valor={regrasPersonalizadas.assistenciaValorPorCliente} moeda onChange={(v) => atualizarRegraPersonalizada("assistenciaValorPorCliente", v)} />
+                  </div>
+                  <div className="flex justify-end">
+                    <button type="button" onClick={salvarRegraIndividual} disabled={salvandoRegraIndividual || !colaboradorRegraId} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50">
+                      <Plus size={17} />{salvandoRegraIndividual ? "Salvando regra..." : "Cadastrar regra personalizada"}
+                    </button>
+                    <button type="button" onClick={voltarParaRegraGeral} disabled={salvandoRegraIndividual || !colaboradorRegraId} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50">
+                      Usar regra geral a partir desta competência
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-6 border-t border-slate-100 pt-5">
+                  <h3 className="mb-3 text-sm font-semibold text-slate-800">Histórico de regras cadastradas</h3>
+                  <div className="space-y-2">
+                    {colaboradores.flatMap((item) => (item.historicoRegrasComissao ?? []).map((regra) => ({ colaborador: item.nome, ...regra }))).sort((a, b) => b.competenciaInicio.localeCompare(a.competenciaInicio)).map((regra, index) => (
+                      <div key={`${regra.colaborador}-${regra.competenciaInicio}-${index}`} className="flex flex-col gap-1 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <span className="text-sm font-semibold text-slate-800">{regra.colaborador}</span>
+                        <span className="text-xs text-slate-500">Vigente a partir de {regra.competenciaInicio.split("-").reverse().join("/")} · {regra.regras ? `Liberação ${regra.regras.liberacaoPercentual}% · Seguros ${regra.regras.seguroPercentual}%` : "Retorno à regra geral"}</span>
+                      </div>
+                    ))}
+                    {colaboradores.every((item) => !(item.historicoRegrasComissao?.length)) && <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">Nenhuma regra personalizada cadastrada.</p>}
+                  </div>
+                </div>
+              </section>
+
               <div className="flex justify-end pb-6">
                 <button
                   type="submit"
@@ -1030,6 +1218,49 @@ export default function ConfiguracoesPage() {
                 </button>
               </div>
             </form>
+          )}
+
+          {aba === "atualizacoes" && (
+            <section className="space-y-5">
+              <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-start gap-3 border-b border-slate-100 p-5 sm:p-6">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#f97316]"><ClipboardList size={20} /></div>
+                  <div>
+                    <h2 className="font-semibold text-slate-900">Atualizações do sistema</h2>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">Resumo das principais melhorias realizadas em 02/12/2026 e orientações para conferir cada uma delas.</p>
+                  </div>
+                </div>
+                <div className="space-y-4 p-5 sm:p-6">
+                  <article className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold text-slate-800">1. Regras de comissão personalizadas</h3><span className="rounded-full bg-green-100 px-2.5 py-1 text-[10px] font-bold text-green-700">Melhoria implementada</span></div>
+                    <p className="mt-2 text-xs leading-5 text-slate-600">Agora é possível configurar percentuais e valores próprios para cada colaborador, com uma competência inicial. O sistema mantém o histórico das regras e permite retornar à regra geral sem apagar o histórico anterior.</p>
+                    <p className="mt-3 text-xs font-semibold text-slate-700">Como testar</p>
+                    <ol className="mt-1 list-inside list-decimal space-y-1 text-xs leading-5 text-slate-600"><li>Abra um colaborador e confira o cartão de regra personalizada, quando houver.</li><li>Em Configurações → Regras de comissão, cadastre ou revise uma regra individual para uma competência de teste.</li><li>Confira se os valores e a competência aparecem corretamente e teste a opção de voltar à regra geral.</li><li>Verifique se competências anteriores e fechamentos já realizados continuam preservados.</li></ol>
+                  </article>
+                  <article className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <h3 className="text-sm font-bold text-slate-800">2. Detalhamento dos cálculos de comissão</h3>
+                    <p className="mt-2 text-xs leading-5 text-slate-600">As descrições dos cálculos passam a considerar a regra efetivamente aplicada ao colaborador e à competência, em vez de exibir indevidamente os percentuais da regra geral.</p>
+                    <p className="mt-3 text-xs font-semibold text-slate-700">Como testar</p>
+                    <ol className="mt-1 list-inside list-decimal space-y-1 text-xs leading-5 text-slate-600"><li>Use um colaborador que tenha regra personalizada ativa.</li><li>Abra os resultados ou o relatório da competência correspondente.</li><li>Compare os percentuais e valores descritos com a regra individual cadastrada e com o total calculado.</li></ol>
+                  </article>
+                  <article className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <h3 className="text-sm font-bold text-slate-800">3. Competência inicializada no mês atual</h3>
+                    <p className="mt-2 text-xs leading-5 text-slate-600">Os filtros e formulários de competência nas páginas de resultados, comissões, fechamentos, relatórios e novo resultado passam a iniciar automaticamente no mês atual, conforme a data local do dispositivo.</p>
+                    <p className="mt-3 text-xs font-semibold text-slate-700">Como testar</p>
+                    <ol className="mt-1 list-inside list-decimal space-y-1 text-xs leading-5 text-slate-600"><li>Acesse cada uma das páginas citadas.</li><li>Confira se o campo de competência já aparece preenchido com o mês atual.</li><li>Altere o mês manualmente e confirme que a navegação e os filtros continuam funcionando.</li></ol>
+                  </article>
+                  <article className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <h3 className="text-sm font-bold text-slate-800">4. Identificação da versão e navegação</h3>
+                    <p className="mt-2 text-xs leading-5 text-slate-600">A identificação visual foi atualizada para a versão 3.1.0. O item Dashboard passou a se chamar “Visão Geral” e o título “Menu principal” foi substituído por “Página inicial”, sem alteração dos endereços ou das funções das páginas.</p>
+                    <p className="mt-3 text-xs font-semibold text-slate-700">Como testar</p>
+                    <ol className="mt-1 list-inside list-decimal space-y-1 text-xs leading-5 text-slate-600"><li>Confira a identificação da versão no menu administrativo.</li><li>Verifique o nome “Visão Geral” e o título “Página inicial” no menu lateral.</li><li>Clique nos itens e confirme que cada um abre a página correta.</li></ol>
+                  </article>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5 sm:p-6">
+                <div className="flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><CheckCircle2 size={19} /></div><div><h3 className="text-sm font-bold text-blue-900">Conferência final recomendada</h3><p className="mt-1 text-xs leading-5 text-blue-800">Depois dos testes acima, faça também um teste de encerramento de sessão: saia da conta, entre novamente e confirme se o acesso e os dados continuam normais. Se aparecer “permission-denied” no console durante a saída, registre o horário e informe ao suporte para análise; esse comportamento ainda precisa ser validado no ambiente publicado.</p></div></div>
+              </div>
+            </section>
           )}
         </main>
       </div>

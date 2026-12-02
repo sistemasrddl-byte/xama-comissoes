@@ -8,6 +8,8 @@ import {
 
 import {
   RegrasComissao,
+  RegraComissaoVigencia,
+  obterRegrasComissaoVigentes,
 } from "@/lib/configuracoes-comissoes";
 
 import {
@@ -21,6 +23,8 @@ interface ComissaoDialogProps {
   competencia: string;
   resultados: Resultado[];
   regras: RegrasComissao;
+  historicoRegras?: RegraComissaoVigencia[];
+  regrasSnapshot?: RegrasComissao;
 }
 
 function formatarMoeda(valor: number) {
@@ -43,33 +47,50 @@ export default function ComissaoDialog({
   competencia,
   resultados,
   regras,
+  historicoRegras = [],
+  regrasSnapshot,
 }: ComissaoDialogProps) {
   if (!aberto) {
     return null;
   }
 
+  const regrasDetalhamento = regrasSnapshot ?? (
+    resultados[0]
+      ? obterRegrasComissaoVigentes(
+          regras,
+          historicoRegras,
+          resultados[0].competencia
+        )
+      : regras
+  );
+
   const resumo = resultados.reduce(
     (acc, resultado) => {
+      const regrasResultado = regrasSnapshot ?? obterRegrasComissaoVigentes(
+        regras,
+        historicoRegras,
+        resultado.competencia
+      );
       const comissaoLiberacao =
         (resultado.produtividade || 0) *
-        (regras.liberacaoPercentual / 100);
+        (regrasResultado.liberacaoPercentual / 100);
 
       const bonificacaoLiberacao =
         comissaoLiberacao *
-        (regras.bonificacaoLiberacaoPercentual /
+        (regrasResultado.bonificacaoLiberacaoPercentual /
           100);
 
       const comissaoReembolso =
         (resultado.previsaoReembolso || 0) *
-        (regras.reembolsoPercentual / 100);
+        (regrasResultado.reembolsoPercentual / 100);
 
       const comissaoSeguroFinsol =
         (resultado.seguroFinsol || 0) *
-        (regras.seguroPercentual / 100);
+        (regrasResultado.seguroPercentual / 100);
 
       const comissaoSeguroPrestamista =
         (resultado.seguroPrestamista || 0) *
-        (regras.seguroPercentual / 100);
+        (regrasResultado.seguroPercentual / 100);
 
       const comissaoSeguro =
         comissaoSeguroFinsol +
@@ -77,7 +98,7 @@ export default function ComissaoDialog({
 
       const comissaoAssistencia =
         (resultado.seguroAssistencia || 0) *
-        regras.assistenciaValorPorCliente;
+        regrasResultado.assistenciaValorPorCliente;
 
       acc.producao +=
         resultado.produtividade || 0;
@@ -205,7 +226,7 @@ export default function ComissaoDialog({
               descricao={`${formatarMoeda(
                 resumo.producao
               )} × ${formatarPercentual(
-                regras.liberacaoPercentual
+                regrasDetalhamento.liberacaoPercentual
               )}`}
               valor={formatarMoeda(
                 resumo.comissaoLiberacao
@@ -218,7 +239,7 @@ export default function ComissaoDialog({
               descricao={`${formatarMoeda(
                 resumo.reembolso
               )} × ${formatarPercentual(
-                regras.reembolsoPercentual
+                regrasDetalhamento.reembolsoPercentual
               )}`}
               valor={formatarMoeda(
                 resumo.comissaoReembolso
@@ -231,7 +252,7 @@ export default function ComissaoDialog({
               descricao={`${formatarMoeda(
                 resumo.seguroFinsol
               )} × ${formatarPercentual(
-                regras.seguroPercentual
+                regrasDetalhamento.seguroPercentual
               )}`}
               valor={formatarMoeda(
                 resumo.comissaoSeguroFinsol
@@ -244,7 +265,7 @@ export default function ComissaoDialog({
               descricao={`${formatarMoeda(
                 resumo.seguroPrestamista
               )} × ${formatarPercentual(
-                regras.seguroPercentual
+                regrasDetalhamento.seguroPercentual
               )}`}
               valor={formatarMoeda(
                 resumo.comissaoSeguroPrestamista
@@ -255,7 +276,7 @@ export default function ComissaoDialog({
             <DetalheLinha
               titulo="Comissão por assistência"
               descricao={`${resumo.assistencias} assistência(s) × ${formatarMoeda(
-                regras.assistenciaValorPorCliente
+                regrasDetalhamento.assistenciaValorPorCliente
               )}`}
               valor={formatarMoeda(
                 resumo.comissaoAssistencia
@@ -298,7 +319,7 @@ export default function ComissaoDialog({
                   )}{" "}
                   ×{" "}
                   {formatarPercentual(
-                    regras.bonificacaoLiberacaoPercentual
+                    regrasDetalhamento.bonificacaoLiberacaoPercentual
                   )}
                 </p>
               </div>

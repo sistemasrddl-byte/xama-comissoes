@@ -12,6 +12,8 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { obterCompetenciaAtual } from "@/lib/competencia";
+
 import {
   Colaborador,
   observarColaboradores,
@@ -26,6 +28,7 @@ import {
   buscarRegrasComissao,
   RegrasComissao,
   regrasComissaoPadrao,
+  obterRegrasComissaoVigentes,
 } from "@/lib/configuracoes-comissoes";
 
 import {
@@ -239,7 +242,7 @@ export default function ComissoesPage() {
     );
 
   const [competencia, setCompetencia] =
-    useState("2026-08");
+    useState(obterCompetenciaAtual());
 
   const [colaboradorFiltro, setColaboradorFiltro] =
     useState("todos");
@@ -808,7 +811,11 @@ export default function ComissoesPage() {
                 (resultado) =>
                   calcularComissao(
                     resultado,
-                    regras
+                    obterRegrasComissaoVigentes(
+                      regras,
+                      colaborador.historicoRegrasComissao,
+                      competencia
+                    )
                   )
               );
 
@@ -944,7 +951,11 @@ export default function ComissoesPage() {
             const calculo =
               calcularComissao(
                 resultado,
-                regras
+                obterRegrasComissaoVigentes(
+                  regras,
+                  linha.colaborador.historicoRegrasComissao,
+                  competencia
+                )
               );
 
             acc.producao +=
@@ -1214,6 +1225,8 @@ export default function ComissoesPage() {
             </span>
           )}
         </div>
+
+        <p className="mt-2 text-xs text-slate-400">Os valores consolidados consideram a regra geral ou a regra personalizada vigente para cada colaborador nesta competência.</p>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <CalculoItem
@@ -1522,6 +1535,8 @@ export default function ComissoesPage() {
               resultadosDoDialog
             }
             regras={regras}
+            historicoRegras={colaboradorSelecionado.historicoRegrasComissao ?? []}
+            regrasSnapshot={linhaSelecionada.tipo === "fechamento" ? linhaSelecionada.fechamento.regrasAplicadas : undefined}
           />
         )}
     </div>

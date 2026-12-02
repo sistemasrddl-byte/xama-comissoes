@@ -16,7 +16,7 @@ import {
 
 const menuItems = [
   {
-    label: "Dashboard",
+    label: "Visão Geral",
     href: "/admin",
     icon: LayoutDashboard,
   },
@@ -100,7 +100,7 @@ export default function AdminSidebar({
         {/* Título do menu */}
         <div className="px-5 pt-6 pb-2">
           <p className="px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-            Menu principal
+            Página inicial
           </p>
         </div>
 
@@ -204,7 +204,7 @@ export default function AdminSidebar({
             {/* Título */}
             <div className="px-5 pt-6 pb-2">
               <p className="px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                Menu principal
+                Página inicial
               </p>
             </div>
 

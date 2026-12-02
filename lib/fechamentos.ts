@@ -11,6 +11,8 @@ import {
 } from "firebase/firestore";
 
 import { db } from "./firebase";
+import { registrarListenerFirestore } from "./firestore-listeners";
+import { RegrasComissao } from "./configuracoes-comissoes";
 
 export type SituacaoFechamento =
   | "Pendente"
@@ -53,6 +55,7 @@ export interface Fechamento {
   dataPagamento?: string;
 
   observacoes?: string;
+  regrasAplicadas?: RegrasComissao;
 
   criadoEm?: Timestamp;
   atualizadoEm?: Timestamp;
@@ -87,6 +90,7 @@ export interface NovoFechamento {
   dataPagamento?: string;
 
   observacoes?: string;
+  regrasAplicadas?: RegrasComissao;
 }
 
 const fechamentosRef = collection(
@@ -147,7 +151,7 @@ export function observarFechamentosDoColaborador(
     )
   );
 
-  return onSnapshot(q, (snapshot) => {
+  return registrarListenerFirestore(onSnapshot(q, (snapshot) => {
     const fechamentos: Fechamento[] =
       snapshot.docs
         .map((documento) => {
@@ -181,7 +185,7 @@ export function observarFechamentosDoColaborador(
         });
 
     callback(fechamentos);
-  });
+  }));
 }
 export function observarFechamentos(
   callback: (
@@ -193,7 +197,7 @@ export function observarFechamentos(
     orderBy("criadoEm", "desc")
   );
 
-  return onSnapshot(q, (snapshot) => {
+  return registrarListenerFirestore(onSnapshot(q, (snapshot) => {
     const fechamentos: Fechamento[] =
       snapshot.docs.map((documento) => {
         const dados =
@@ -222,5 +226,5 @@ export function observarFechamentos(
       });
 
     callback(fechamentos);
-  });
+  }));
 }

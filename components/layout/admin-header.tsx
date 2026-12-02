@@ -5,6 +5,7 @@ import { signOut } from "firebase/auth";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase";
+import { cancelarTodosListenersFirestore } from "@/lib/firestore-listeners";
 
 interface AdminHeaderProps {
   onMenuClick: () => void;
@@ -70,39 +71,16 @@ export default function AdminHeader({
     try {
       setMenuUsuarioAberto(false);
 
-      /*
-       * Navega para fora da área administrativa antes de
-       * encerrar a sessão. Assim, os componentes das páginas
-       * administrativas são desmontados e seus listeners
-       * do Firestore podem executar o cleanup antes da troca
-       * de autenticação.
-       */
-      router.replace("/");
-
-      /*
-       * Dá um pequeno intervalo para o Next iniciar a
-       * desmontagem da área administrativa antes de alterar
-       * o estado de autenticação.
-       */
-      await new Promise((resolve) =>
-        setTimeout(resolve, 150)
-      );
+      // Encerra todos os listeners do Firestore antes de perder as permissões.
+      cancelarTodosListenersFirestore();
 
       await signOut(auth);
+      router.replace("/");
     } catch (error) {
-      console.error(
-        "Erro ao sair do sistema:",
-        error
-      );
-
-      /*
-       * Mesmo que a navegação/limpeza tenha algum problema,
-       * garante que o usuário não permaneça na área administrativa.
-       */
+      console.error("Erro ao sair do sistema:", error);
       router.replace("/");
     }
   }
-
   return (
     <header
       className="

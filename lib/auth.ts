@@ -5,6 +5,7 @@ import {
 } from "firebase/auth";
 
 import { auth } from "./firebase";
+import { cancelarTodosListenersFirestore } from "./firestore-listeners";
 
 export async function login(email: string, password: string) {
   return signInWithEmailAndPassword(auth, email, password);
@@ -15,5 +16,6 @@ export async function resetPassword(email: string) {
 }
 
 export async function logout() {
+  cancelarTodosListenersFirestore();
   return signOut(auth);
 }

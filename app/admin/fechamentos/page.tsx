@@ -10,6 +10,8 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { obterCompetenciaAtual } from "@/lib/competencia";
+
 import {
   Colaborador,
   observarColaboradores,
@@ -24,6 +26,7 @@ import {
   buscarRegrasComissao,
   RegrasComissao,
   regrasComissaoPadrao,
+  obterRegrasComissaoVigentes,
 } from "@/lib/configuracoes-comissoes";
 
 import {
@@ -139,7 +142,7 @@ export default function FechamentosPage() {
     );
 
   const [competencia, setCompetencia] =
-    useState("2026-08");
+    useState(obterCompetenciaAtual());
 
   const [carregando, setCarregando] =
     useState(true);
@@ -396,7 +399,11 @@ export default function FechamentosPage() {
             (item) =>
               calcularComissao(
                 item,
-                regras
+                obterRegrasComissaoVigentes(
+                  regras,
+                  colaborador.historicoRegrasComissao,
+                  competencia
+                )
               )
           );
 
@@ -617,7 +624,7 @@ export default function FechamentosPage() {
               total +
               calcularComissao(
                 resultado,
-                regras
+                obterRegrasComissaoVigentes(regras, linhaSelecionada.colaborador.historicoRegrasComissao, competencia)
               ).comissaoLiberacao,
             0
           ),
@@ -628,7 +635,7 @@ export default function FechamentosPage() {
               total +
               calcularComissao(
                 resultado,
-                regras
+                obterRegrasComissaoVigentes(regras, linhaSelecionada.colaborador.historicoRegrasComissao, competencia)
               ).comissaoReembolso,
             0
           ),
@@ -639,7 +646,7 @@ export default function FechamentosPage() {
               total +
               calcularComissao(
                 resultado,
-                regras
+                obterRegrasComissaoVigentes(regras, linhaSelecionada.colaborador.historicoRegrasComissao, competencia)
               ).comissaoSeguro,
             0
           ),
@@ -650,7 +657,7 @@ export default function FechamentosPage() {
               total +
               calcularComissao(
                 resultado,
-                regras
+                obterRegrasComissaoVigentes(regras, linhaSelecionada.colaborador.historicoRegrasComissao, competencia)
               ).comissaoAssistencia,
             0
           ),
@@ -670,6 +677,11 @@ export default function FechamentosPage() {
         situacao: "Fechado",
 
         dataFechamento: dataHoje,
+        regrasAplicadas: obterRegrasComissaoVigentes(
+          regras,
+          linhaSelecionada.colaborador.historicoRegrasComissao,
+          competencia
+        ),
       });
 
       setDialogFechamentoAberto(
